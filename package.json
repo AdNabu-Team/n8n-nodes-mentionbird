@@ -1,9 +1,11 @@
 {
   "name": "@mentionbird/n8n-nodes-mentionbird",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "n8n node for MentionBird: read how your brand shows up in AI answers, and add brands and prompts to track.",
   "license": "MIT",
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "homepage": "https://github.com/AdNabu-Team/n8n-nodes-mentionbird#readme",
   "keywords": [
     "n8n-community-node-package",
@@ -12,12 +14,17 @@
     "llm",
     "generative-engine-optimization"
   ],
-  "author": { "name": "MentionBird", "email": "support@mentionbird.ai" },
+  "author": {
+    "name": "MentionBird",
+    "email": "support@mentionbird.ai"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/AdNabu-Team/n8n-nodes-mentionbird.git"
   },
-  "bugs": { "url": "https://github.com/AdNabu-Team/n8n-nodes-mentionbird/issues" },
+  "bugs": {
+    "url": "https://github.com/AdNabu-Team/n8n-nodes-mentionbird/issues"
+  },
   "scripts": {
     "generate": "node scripts/generate.mjs",
     "spec:update": "node scripts/update-spec.mjs",
@@ -29,11 +36,15 @@
     "release": "n8n-node release",
     "prepublishOnly": "n8n-node prerelease"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "n8n": {
     "n8nNodesApiVersion": 1,
     "strict": true,
-    "credentials": ["dist/credentials/MentionBirdApi.credentials.js"],
+    "credentials": [
+      "dist/credentials/MentionBirdApi.credentials.js"
+    ],
     "nodes": [
       "dist/nodes/MentionBird/MentionBird.node.js",
       "dist/nodes/MentionBird/MentionBirdTrigger.node.js"
@@ -46,5 +57,7 @@
     "release-it": "^21.1.0",
     "typescript": "5.9.2"
   },
-  "peerDependencies": { "n8n-workflow": "*" }
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
 }
