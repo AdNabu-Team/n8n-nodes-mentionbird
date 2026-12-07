@@ -6,7 +6,7 @@ import type { INodeProperties } from 'n8n-workflow';
 import { paginateListEnvelope, splitListEnvelope, throwOnApiError } from '../hooks';
 
 export const subtitle =
-	'={{ ({"listLLMProviders":"Get many AI platforms","listQueryRuns":"Get many AI answers","getQueryRun":"Get an AI answer","listTrackedBrands":"Get many tracked brands","addTrackedBrand":"Add a tracked brand","listCompetitors":"Get competitors of a brand","listCitations":"Get many citations","getTopCitationDomains":"Get top cited domains","getOwnedSourceShare":"Get owned vs earned citation share","getCitationBreakdown":"Get citation breakdown","listCitationTags":"Get citation taxonomy","listQueries":"Get many tracked prompts","listQueryTags":"Get prompt tags","listPromptsByVisibility":"Get prompts ranked by visibility","getPromptBrandLeaderboard":"Get the brand leaderboard for a prompt","getRankingAdvice":"Get ranking advice for a prompt","listRankingAdvice":"Get ranking advice runs across prompts","addPrompts":"Add prompts to track","getVisibility":"Get brand visibility","getTopMentionedBrands":"Get share of voice","getTopWebSearches":"Get many web searches","listYouTubeSummaries":"Get many video summaries","getYouTubeSummary":"Get a video summary"})[$parameter["operation"]] }}';
+	'={{ ({"getAccount":"Get plan and usage","listLLMProviders":"Get many AI platforms","listQueryRuns":"Get many AI answers","getQueryRun":"Get an AI answer","listTrackedBrands":"Get many tracked brands","addTrackedBrand":"Add a tracked brand","listCompetitors":"Get competitors of a brand","listAliases":"Get aliases of a brand","archiveTrackedBrand":"Archive a tracked brand","runBrandNow":"Check a brand now","addCompetitors":"Add competitors to a brand","removeCompetitors":"Remove competitors from a brand","addAliases":"Add aliases to a brand or competitor","removeAliases":"Remove aliases from a brand or competitor","addOwnedDomains":"Add owned domains to a brand or competitor","removeOwnedDomains":"Remove owned domains from a brand or competitor","listCitations":"Get many citations","getTopCitationDomains":"Get top cited domains","getOwnedSourceShare":"Get owned vs earned citation share","getCitationBreakdown":"Get citation breakdown","listCitationTags":"Get citation taxonomy","listQueries":"Get many tracked prompts","listQueryTags":"Get prompt tags","listPromptsByVisibility":"Get prompts ranked by visibility","getPromptBrandLeaderboard":"Get the brand leaderboard for a prompt","getRankingAdvice":"Get ranking advice for a prompt","listRankingAdvice":"Get ranking advice runs across prompts","addPrompts":"Add prompts to track","archivePrompts":"Archive prompts","restorePrompts":"Restore archived prompts","updatePromptLLMs":"Change the AI platforms prompts run on","updatePromptTags":"Add or remove tags on prompts","createTag":"Create a prompt tag","updateTag":"Rename or recolor a prompt tag","deleteTag":"Delete a prompt tag","startRankingAdvice":"Start ranking advice for a prompt","getVisibility":"Get brand visibility","getTopMentionedBrands":"Get share of voice","getTopWebSearches":"Get many web searches","listYouTubeSummaries":"Get many video summaries","getYouTubeSummary":"Get a video summary","analyzeYouTubeVideo":"Summarize a video"})[$parameter["operation"]] }}';
 
 export const resourceProperty: INodeProperties = {
 	displayName: 'Resource',
@@ -14,6 +14,7 @@ export const resourceProperty: INodeProperties = {
 	type: 'options',
 	noDataExpression: true,
 	options: [
+		{ name: 'Account', value: 'account' },
 		{ name: 'AI Platform', value: 'aiPlatform' },
 		{ name: 'Answer', value: 'answer' },
 		{ name: 'Brand', value: 'brand' },
@@ -27,6 +28,49 @@ export const resourceProperty: INodeProperties = {
 };
 
 export const operationProperties: INodeProperties[] = [
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['account'] } },
+		options: [
+			{
+				name: 'Get',
+				value: 'getAccount',
+				action: 'Get plan and usage',
+				description:
+					"Show the workspace's plan, credit balance and today's spend, how much of each limit is used, the AI platforms the plan allows, and each paid agent's price. On pay-as-you-go, also each prompt run's price and whether runs are paused for low balance. Call it before adding prompts, competitors or brands, or spending credits.",
+				routing: {
+					request: { method: 'GET', url: '/account' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+		],
+		default: 'getAccount',
+	},
+	{
+		displayName: 'Options',
+		name: 'options',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: { resource: ['account'], operation: ['getAccount'] } },
+		options: [
+			{
+				displayName: 'Output',
+				name: 'output',
+				type: 'options',
+				options: [
+					{ name: 'One Item per Row', value: 'rows' },
+					{ name: 'Whole Response', value: 'response' },
+				],
+				default: 'rows',
+				description:
+					"How to output a list: one item per row, or the whole response as one item, with the rows in 'items' next to the totals and summary fields. A response that isn't a list is always one item.",
+			},
+		],
+	},
 	{
 		displayName: 'Operation',
 		name: 'operation',
@@ -245,6 +289,72 @@ export const operationProperties: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Add Aliases',
+				value: 'addAliases',
+				action: 'Add aliases to a brand or competitor',
+				description:
+					'Count extra spellings as the brand, or as a competitor, when an answer names them. Requires a write-enabled API key.',
+				routing: {
+					request: { method: 'POST', url: '/brands/aliases' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Add Competitors',
+				value: 'addCompetitors',
+				action: 'Add competitors to a brand',
+				description:
+					"Track competitors for a brand, up to the plan's per-brand limit (see Account → Get). Requires a write-enabled API key.",
+				routing: {
+					request: { method: 'POST', url: '/brands/competitors' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Add Owned Domains',
+				value: 'addOwnedDomains',
+				action: 'Add owned domains to a brand or competitor',
+				description:
+					"Declare domains as the brand's own, or a competitor's. Citations of them are then labelled yours or competitor:&lt;name&gt; instead of earned. Requires a write-enabled API key.",
+				routing: {
+					request: { method: 'POST', url: '/brands/owned-domains' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Archive',
+				value: 'archiveTrackedBrand',
+				action: 'Archive a tracked brand',
+				description:
+					"Stop tracking a brand. Its history is kept, and Brand → Add with the same name tracks it again. The workspace's last brand can't be archived. Requires a write-enabled API key.",
+				routing: {
+					request: { method: 'POST', url: '/brands/archive' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Check Now',
+				value: 'runBrandNow',
+				action: 'Check a brand now',
+				description:
+					"Queue the brand's prompts to run at the next scheduler tick, within 15 minutes. Prompts already checked in the current cadence period (today since 00:00 UTC on a daily brand, otherwise the last cadence_days) are skipped. Asking again in the same period re-runs only prompts whose check failed. The brand's regular schedule doesn't move. Requires a write-enabled API key.",
+				routing: {
+					request: { method: 'POST', url: '/brands/check-now' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Get Aliases',
+				value: 'listAliases',
+				action: 'Get aliases of a brand',
+				description:
+					'List the extra spellings that count as the brand, or as one of its competitors, when an answer names them',
+				routing: {
+					request: { method: 'GET', url: '/brands/aliases' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
 				name: 'Get Competitors',
 				value: 'listCompetitors',
 				action: 'Get competitors of a brand',
@@ -263,6 +373,39 @@ export const operationProperties: INodeProperties[] = [
 					'List every brand this workspace tracks. Call this first — other endpoints take the brand name exactly as returned here.',
 				routing: {
 					request: { method: 'GET', url: '/brands/tracked' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Remove Aliases',
+				value: 'removeAliases',
+				action: 'Remove aliases from a brand or competitor',
+				description:
+					"Permanently remove aliases from the brand or one of its competitors. This can't be undone. Requires a write-enabled API key.",
+				routing: {
+					request: { method: 'POST', url: '/brands/aliases/remove' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Remove Competitors',
+				value: 'removeCompetitors',
+				action: 'Remove competitors from a brand',
+				description:
+					"Permanently remove competitors. Each one's aliases and owned domains are deleted with it, and this can't be undone. Requires a write-enabled API key.",
+				routing: {
+					request: { method: 'POST', url: '/brands/competitors/remove' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Remove Owned Domains',
+				value: 'removeOwnedDomains',
+				action: 'Remove owned domains from a brand or competitor',
+				description:
+					'Permanently remove declared domains from the brand or one of its competitors. Their citations read as earned again. Requires a write-enabled API key.',
+				routing: {
+					request: { method: 'POST', url: '/brands/owned-domains/remove' },
 					output: { postReceive: [throwOnApiError, splitListEnvelope] },
 				},
 			},
@@ -364,6 +507,426 @@ export const operationProperties: INodeProperties[] = [
 		],
 	},
 	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name, exactly as returned by Brand → Get Many',
+		routing: { send: { type: 'query', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['listAliases'] } },
+	},
+	{
+		displayName: 'Options',
+		name: 'options',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: { resource: ['brand'], operation: ['listAliases'] } },
+		options: [
+			{
+				displayName: 'Output',
+				name: 'output',
+				type: 'options',
+				options: [
+					{ name: 'One Item per Row', value: 'rows' },
+					{ name: 'Whole Response', value: 'response' },
+				],
+				default: 'rows',
+				description:
+					"How to output a list: one item per row, or the whole response as one item, with the rows in 'items' next to the totals and summary fields. A response that isn't a list is always one item.",
+			},
+		],
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['archiveTrackedBrand'] } },
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['runBrandNow'] } },
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['addCompetitors'] } },
+	},
+	{
+		displayName: 'Competitors',
+		name: 'competitors',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		description:
+			'Competitor names. Allowed: 1–50 items, each up to 255 characters. One per line, or an expression that returns an array.',
+		routing: {
+			send: {
+				type: 'body',
+				property: 'competitors',
+				value:
+					'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+			},
+		},
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['addCompetitors'] } },
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['removeCompetitors'] } },
+	},
+	{
+		displayName: 'Competitors',
+		name: 'competitors',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		description:
+			'Competitor names from Brand → Get Competitors. Allowed: 1–50 items, each up to 255 characters. One per line, or an expression that returns an array.',
+		routing: {
+			send: {
+				type: 'body',
+				property: 'competitors',
+				value:
+					'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+			},
+		},
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['removeCompetitors'] } },
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['addAliases'] } },
+	},
+	{
+		displayName: 'Aliases',
+		name: 'aliases',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		description:
+			"Spellings, e.g. 'acme shoes'. Allowed: 1–50 items, each up to 255 characters. One per line, or an expression that returns an array.",
+		routing: {
+			send: {
+				type: 'body',
+				property: 'aliases',
+				value:
+					'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+			},
+		},
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['addAliases'] } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['brand'], operation: ['addAliases'] } },
+		options: [
+			{
+				displayName: 'Competitor',
+				name: 'competitor',
+				type: 'string',
+				default: '',
+				description:
+					"A competitor's name, from Brand → Get Competitors, to act on that competitor. Omit it to act on the brand itself.",
+				placeholder: 'e.g. Globex',
+				routing: { send: { type: 'body', property: 'competitor' } },
+			},
+			{
+				displayName: 'Match Mode',
+				name: 'matchMode',
+				type: 'options',
+				options: [
+					{ name: 'Contains', value: 'contains' },
+					{ name: 'Exact', value: 'exact' },
+				],
+				default: 'exact',
+				description:
+					'Exact: the whole name in an answer equals the alias. contains: the name contains it.',
+				routing: { send: { type: 'body', property: 'match_mode' } },
+			},
+		],
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['removeAliases'] } },
+	},
+	{
+		displayName: 'Aliases',
+		name: 'aliases',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		description:
+			'Aliases from Brand → Get Aliases. Allowed: 1–50 items, each up to 255 characters. One per line, or an expression that returns an array.',
+		routing: {
+			send: {
+				type: 'body',
+				property: 'aliases',
+				value:
+					'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+			},
+		},
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['removeAliases'] } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['brand'], operation: ['removeAliases'] } },
+		options: [
+			{
+				displayName: 'Competitor',
+				name: 'competitor',
+				type: 'string',
+				default: '',
+				description:
+					"A competitor's name, from Brand → Get Competitors, to act on that competitor. Omit it to act on the brand itself.",
+				placeholder: 'e.g. Globex',
+				routing: { send: { type: 'body', property: 'competitor' } },
+			},
+			{
+				displayName: 'Match Mode',
+				name: 'matchMode',
+				type: 'options',
+				options: [
+					{ name: 'Contains', value: 'contains' },
+					{ name: 'Exact', value: 'exact' },
+				],
+				default: 'exact',
+				description: 'Remove only the aliases with this match mode. Omit it to remove both modes.',
+				routing: { send: { type: 'body', property: 'match_mode' } },
+			},
+		],
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['addOwnedDomains'] } },
+	},
+	{
+		displayName: 'Domains',
+		name: 'domains',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		description:
+			'Domains, e.g. example.com. Allowed: 1–50 items, each up to 255 characters. One per line, or an expression that returns an array.',
+		routing: {
+			send: {
+				type: 'body',
+				property: 'domains',
+				value:
+					'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+			},
+		},
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['addOwnedDomains'] } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['brand'], operation: ['addOwnedDomains'] } },
+		options: [
+			{
+				displayName: 'Competitor',
+				name: 'competitor',
+				type: 'string',
+				default: '',
+				description:
+					"A competitor's name, from Brand → Get Competitors, to act on that competitor. Omit it to act on the brand itself.",
+				placeholder: 'e.g. Globex',
+				routing: { send: { type: 'body', property: 'competitor' } },
+			},
+			{
+				displayName: 'Include Subdomains',
+				name: 'includeSubdomains',
+				type: 'boolean',
+				default: true,
+				description: 'Whether to match subdomains too',
+				routing: { send: { type: 'body', property: 'include_subdomains' } },
+			},
+		],
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['removeOwnedDomains'] } },
+	},
+	{
+		displayName: 'Domains',
+		name: 'domains',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		description:
+			'Declared domains to remove. Allowed: 1–50 items, each up to 255 characters. One per line, or an expression that returns an array.',
+		routing: {
+			send: {
+				type: 'body',
+				property: 'domains',
+				value:
+					'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+			},
+		},
+		required: true,
+		displayOptions: { show: { resource: ['brand'], operation: ['removeOwnedDomains'] } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['brand'], operation: ['removeOwnedDomains'] } },
+		options: [
+			{
+				displayName: 'Competitor',
+				name: 'competitor',
+				type: 'string',
+				default: '',
+				description:
+					"A competitor's name, from Brand → Get Competitors, to act on that competitor. Omit it to act on the brand itself.",
+				placeholder: 'e.g. Globex',
+				routing: { send: { type: 'body', property: 'competitor' } },
+			},
+		],
+	},
+	{
 		displayName: 'Operation',
 		name: 'operation',
 		type: 'options',
@@ -398,7 +961,7 @@ export const operationProperties: INodeProperties[] = [
 				value: 'getOwnedSourceShare',
 				action: 'Get owned vs earned citation share',
 				description:
-					'How citations split between domains the brand owns, competitor-owned domains and earned third-party coverage',
+					"How citations split between domains the brand owns, competitor-owned domains and earned third-party coverage. The filters narrow it the way the dashboard's sources page does.",
 				routing: {
 					request: { method: 'GET', url: '/sources/owned-share' },
 					output: { postReceive: [throwOnApiError, splitListEnvelope] },
@@ -687,7 +1250,8 @@ export const operationProperties: INodeProperties[] = [
 				name: 'excludeBrand',
 				type: 'string',
 				default: '',
-				description: 'Only answers that do not mention this brand',
+				description:
+					"Only answers that do not mention this brand. The tracked brand's name or a competitor's name from Brand → Get Competitors matches every spelling of it; any other name matches that exact brand only. filters_applied.exclude_brand_match says which.",
 				routing: { send: { type: 'query', property: 'exclude_brand' } },
 			},
 			{
@@ -695,7 +1259,8 @@ export const operationProperties: INodeProperties[] = [
 				name: 'filterByBrand',
 				type: 'string',
 				default: '',
-				description: 'Only answers that also mention this brand',
+				description:
+					"Only answers that also mention this brand. The tracked brand's name or a competitor's name from Brand → Get Competitors matches every spelling of it; any other name matches that exact brand only. filters_applied.filter_by_brand_match says which.",
 				routing: { send: { type: 'query', property: 'filter_by_brand' } },
 			},
 			{
@@ -820,6 +1385,14 @@ export const operationProperties: INodeProperties[] = [
 				routing: { send: { type: 'query', property: 'llm_provider' } },
 			},
 			{
+				displayName: 'Content Type',
+				name: 'contentType',
+				type: 'string',
+				default: '',
+				description: 'Page category — see Citation → Get Taxonomy',
+				routing: { send: { type: 'query', property: 'content_type' } },
+			},
+			{
 				displayName: 'End Date',
 				name: 'endDate',
 				type: 'string',
@@ -839,6 +1412,38 @@ export const operationProperties: INodeProperties[] = [
 				default: 'rows',
 				description:
 					"How to output a list: one item per row, or the whole response as one item, with the rows in 'items' next to the totals and summary fields. A response that isn't a list is always one item.",
+			},
+			{
+				displayName: 'Prompt ID',
+				name: 'brandPromptId',
+				type: 'string',
+				default: '',
+				description: 'Limit to one prompt — token from Prompt → Get Many',
+				routing: { send: { type: 'query', property: 'brand_prompt_id' } },
+			},
+			{
+				displayName: 'Prompt Tag',
+				name: 'queryTag',
+				type: 'string',
+				default: '',
+				description: 'Filter to one tag slug',
+				routing: { send: { type: 'query', property: 'query_tag' } },
+			},
+			{
+				displayName: 'Search',
+				name: 'search',
+				type: 'string',
+				default: '',
+				description: 'Substring match on domain, URL or page title',
+				routing: { send: { type: 'query', property: 'search' } },
+			},
+			{
+				displayName: 'Source Type',
+				name: 'sourceType',
+				type: 'string',
+				default: '',
+				description: 'Site category — see Citation → Get Taxonomy',
+				routing: { send: { type: 'query', property: 'source_type' } },
 			},
 			{
 				displayName: 'Start Date',
@@ -1036,6 +1641,39 @@ export const operationProperties: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Archive',
+				value: 'archivePrompts',
+				action: 'Archive prompts',
+				description:
+					'Stop running prompts on every AI platform. Their results stay in the charts, and Prompt → Restore brings them back. Requires a write-enabled API key.',
+				routing: {
+					request: { method: 'POST', url: '/prompts/archive' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Create Tag',
+				value: 'createTag',
+				action: 'Create a prompt tag',
+				description:
+					'Create a prompt tag. When the brand already has a tag with the same slug, that tag comes back unchanged. Requires a write-enabled API key.',
+				routing: {
+					request: { method: 'POST', url: '/queries/tags' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Delete Tag',
+				value: 'deleteTag',
+				action: 'Delete a prompt tag',
+				description:
+					'Permanently delete a prompt tag. The prompts that carried it stay tracked and lose only the tag. Requires a write-enabled API key.',
+				routing: {
+					request: { method: 'POST', url: '/queries/tags/delete' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
 				name: 'Get Leaderboard',
 				value: 'getPromptBrandLeaderboard',
 				action: 'Get the brand leaderboard for a prompt',
@@ -1107,6 +1745,61 @@ export const operationProperties: INodeProperties[] = [
 					output: { postReceive: [throwOnApiError, splitListEnvelope] },
 				},
 			},
+			{
+				name: 'Restore',
+				value: 'restorePrompts',
+				action: 'Restore archived prompts',
+				description:
+					"Run archived prompts again on the AI platforms they were removed from, as far as the plan's prompt runs allow. A restored prompt is checked within the hour. Requires a write-enabled API key.",
+				routing: {
+					request: { method: 'POST', url: '/prompts/restore' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Start Ranking Advice',
+				value: 'startRankingAdvice',
+				action: 'Start ranking advice for a prompt',
+				description:
+					"Start a ranking-advice run for one prompt, spending credits: the price Account → Get lists under agents.ranking_advice, charged when the run starts and refunded if it fails. The run takes 5-12 minutes, so this answers at once with run_id and status; read the advice with Prompt → Get Ranking Advice once status is done. A finished run whose sources haven't changed comes back free, as does a run already in progress, and an account that can't pay gets error_code insufficient_credits; none of these starts a run or charges anything. started is true only when this call started one, and credits is what it spends. Requires a write-enabled API key.",
+				routing: {
+					request: { method: 'POST', url: '/ranking-advice/runs' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Update AI Platforms',
+				value: 'updatePromptLLMs',
+				action: 'Change the AI platforms prompts run on',
+				description:
+					"Add or remove AI platforms on prompts. Removals apply first, so the prompt runs they free count toward the additions in the same call. In a workspace already over its prompt-run limit, a note says how many added pairs won't run until runs free up. Requires a write-enabled API key.",
+				routing: {
+					request: { method: 'POST', url: '/prompts/llms' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Update Tag',
+				value: 'updateTag',
+				action: 'Rename or recolor a prompt tag',
+				description:
+					'Rename a prompt tag or change its color. The prompts carrying it keep it, and its slug follows the new name. Requires a write-enabled API key.',
+				routing: {
+					request: { method: 'POST', url: '/queries/tags/update' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
+			{
+				name: 'Update Tags',
+				value: 'updatePromptTags',
+				action: 'Add or remove tags on prompts',
+				description:
+					"Add tags to prompts or remove them. An added tag that doesn't exist yet is created. Requires a write-enabled API key.",
+				routing: {
+					request: { method: 'POST', url: '/prompts/tags' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
+				},
+			},
 		],
 		default: 'listQueries',
 	},
@@ -1137,6 +1830,14 @@ export const operationProperties: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: { resource: ['prompt'], operation: ['listQueries'] } },
 		options: [
+			{
+				displayName: 'Include Archived',
+				name: 'includeArchived',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to also list archived prompts',
+				routing: { send: { type: 'query', property: 'include_archived' } },
+			},
 			{
 				displayName: 'Output',
 				name: 'output',
@@ -1622,7 +2323,8 @@ export const operationProperties: INodeProperties[] = [
 				name: 'country',
 				type: 'string',
 				default: 'ZZ',
-				description: "ISO alpha-2 code; 'ZZ' = Global",
+				description:
+					"ISO alpha-2 code; 'ZZ' or omitted = Global. An unsupported code is a 400, not Global.",
 				placeholder: 'e.g. US',
 				routing: { send: { type: 'body', property: 'country' } },
 			},
@@ -1642,6 +2344,412 @@ export const operationProperties: INodeProperties[] = [
 							'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
 					},
 				},
+			},
+		],
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['archivePrompts'] } },
+	},
+	{
+		displayName: 'Prompt IDs',
+		name: 'brandPromptIds',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		description:
+			'Prompt ID tokens from Prompt → Get Many. Allowed: 1–200 items. One per line, or an expression that returns an array.',
+		routing: {
+			send: {
+				type: 'body',
+				property: 'brand_prompt_ids',
+				value:
+					'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+			},
+		},
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['archivePrompts'] } },
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['restorePrompts'] } },
+	},
+	{
+		displayName: 'Prompt IDs',
+		name: 'brandPromptIds',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		description:
+			'Prompt ID tokens from Prompt → Get Many. Allowed: 1–200 items. One per line, or an expression that returns an array.',
+		routing: {
+			send: {
+				type: 'body',
+				property: 'brand_prompt_ids',
+				value:
+					'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+			},
+		},
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['restorePrompts'] } },
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['updatePromptLLMs'] } },
+	},
+	{
+		displayName: 'Prompt IDs',
+		name: 'brandPromptIds',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		description:
+			'Prompt ID tokens from Prompt → Get Many. Allowed: 1–200 items. One per line, or an expression that returns an array.',
+		routing: {
+			send: {
+				type: 'body',
+				property: 'brand_prompt_ids',
+				value:
+					'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+			},
+		},
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['updatePromptLLMs'] } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['prompt'], operation: ['updatePromptLLMs'] } },
+		options: [
+			{
+				displayName: 'Add AI Platform Names or IDs',
+				name: 'addLlms',
+				type: 'multiOptions',
+				typeOptions: { loadOptionsMethod: 'getAiPlatforms' },
+				default: [],
+				description:
+					'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+				routing: { send: { type: 'body', property: 'add_llms' } },
+			},
+			{
+				displayName: 'Remove AI Platform Names or IDs',
+				name: 'removeLlms',
+				type: 'multiOptions',
+				typeOptions: { loadOptionsMethod: 'getAiPlatforms' },
+				default: [],
+				description:
+					'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+				routing: { send: { type: 'body', property: 'remove_llms' } },
+			},
+		],
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['updatePromptTags'] } },
+	},
+	{
+		displayName: 'Prompt IDs',
+		name: 'brandPromptIds',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		description:
+			'Prompt ID tokens from Prompt → Get Many. Allowed: 1–200 items. One per line, or an expression that returns an array.',
+		routing: {
+			send: {
+				type: 'body',
+				property: 'brand_prompt_ids',
+				value:
+					'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+			},
+		},
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['updatePromptTags'] } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['prompt'], operation: ['updatePromptTags'] } },
+		options: [
+			{
+				displayName: 'Tags to Add',
+				name: 'addTags',
+				type: 'string',
+				typeOptions: { rows: 4 },
+				default: '',
+				description:
+					"Tags to attach to every prompt in the call. Repeats, ignoring case and spacing, don't count toward the maximum. More than the maximum, or a tag over the length limit, is a 400. Allowed: up to 10 items, each up to 100 characters. One per line, or an expression that returns an array.",
+				routing: {
+					send: {
+						type: 'body',
+						property: 'add_tags',
+						value:
+							'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+					},
+				},
+			},
+			{
+				displayName: 'Tags to Remove',
+				name: 'removeTags',
+				type: 'string',
+				typeOptions: { rows: 4 },
+				default: '',
+				description:
+					'Tag names or slugs to remove. Allowed: up to 10 items, each up to 100 characters. One per line, or an expression that returns an array.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'remove_tags',
+						value:
+							'={{ (Array.isArray($value) ? $value : String($value).split("\\n")).map((entry) => String(entry).trim()).filter((entry) => entry) }}',
+					},
+				},
+			},
+		],
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['createTag'] } },
+	},
+	{
+		displayName: 'Tag Name',
+		name: 'tagName',
+		type: 'string',
+		default: '',
+		description: "The tag's name, up to 100 characters",
+		routing: { send: { type: 'body', property: 'name' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['createTag'] } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['prompt'], operation: ['createTag'] } },
+		options: [
+			{
+				displayName: 'Color',
+				name: 'color',
+				type: 'color',
+				default: '',
+				description: 'Hex color, e.g. #0075ca. Optional.',
+				routing: { send: { type: 'body', property: 'color' } },
+			},
+		],
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['updateTag'] } },
+	},
+	{
+		displayName: 'Tag',
+		name: 'tag',
+		type: 'string',
+		default: '',
+		description: "The tag's name or slug",
+		routing: { send: { type: 'body', property: 'tag' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['updateTag'] } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['prompt'], operation: ['updateTag'] } },
+		options: [
+			{
+				displayName: 'Color',
+				name: 'color',
+				type: 'color',
+				default: '',
+				description: 'The new color, e.g. #0075ca',
+				routing: { send: { type: 'body', property: 'color' } },
+			},
+			{
+				displayName: 'New Name',
+				name: 'newName',
+				type: 'string',
+				default: '',
+				description: 'The new name, up to 100 characters',
+				routing: { send: { type: 'body', property: 'name' } },
+			},
+		],
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['deleteTag'] } },
+	},
+	{
+		displayName: 'Tag',
+		name: 'tag',
+		type: 'string',
+		default: '',
+		description: "The tag's name or slug",
+		routing: { send: { type: 'body', property: 'tag' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['deleteTag'] } },
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['startRankingAdvice'] } },
+	},
+	{
+		displayName: 'Prompt ID',
+		name: 'brandPromptId',
+		type: 'string',
+		default: '',
+		description: 'Prompt ID token from Prompt → Get Many',
+		routing: { send: { type: 'body', property: 'brand_prompt_id' } },
+		required: true,
+		displayOptions: { show: { resource: ['prompt'], operation: ['startRankingAdvice'] } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['prompt'], operation: ['startRankingAdvice'] } },
+		options: [
+			{
+				displayName: 'AI Platform Names or IDs',
+				name: 'providers',
+				type: 'multiOptions',
+				typeOptions: { loadOptionsMethod: 'getAiPlatforms' },
+				default: [],
+				description:
+					'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+				routing: { send: { type: 'body', property: 'providers' } },
 			},
 		],
 	},
@@ -1859,7 +2967,8 @@ export const operationProperties: INodeProperties[] = [
 				name: 'excludeBrand',
 				type: 'string',
 				default: '',
-				description: 'Only answers that do not mention this brand',
+				description:
+					"Only answers that do not mention this brand. The tracked brand's name or a competitor's name from Brand → Get Competitors matches every spelling of it; any other name matches that exact brand only. filters_applied.exclude_brand_match says which.",
 				routing: { send: { type: 'query', property: 'exclude_brand' } },
 			},
 			{
@@ -1867,7 +2976,8 @@ export const operationProperties: INodeProperties[] = [
 				name: 'filterByBrand',
 				type: 'string',
 				default: '',
-				description: 'Only answers that also mention this brand',
+				description:
+					"Only answers that also mention this brand. The tracked brand's name or a competitor's name from Brand → Get Competitors matches every spelling of it; any other name matches that exact brand only. filters_applied.filter_by_brand_match says which.",
 				routing: { send: { type: 'query', property: 'filter_by_brand' } },
 			},
 			{
@@ -2085,7 +3195,8 @@ export const operationProperties: INodeProperties[] = [
 				name: 'Get',
 				value: 'getYouTubeSummary',
 				action: 'Get a video summary',
-				description: 'Summary, key points and optional transcript for one cited YouTube URL',
+				description:
+					"Summary, key points and optional transcript for one cited YouTube URL. A brand whose run hasn't finished gets a 404 whose details carry its run_id, status and error_code.",
 				routing: {
 					request: { method: 'GET', url: '/youtube/summary' },
 					output: { postReceive: [throwOnApiError, splitListEnvelope] },
@@ -2095,12 +3206,24 @@ export const operationProperties: INodeProperties[] = [
 				name: 'Get Many',
 				value: 'listYouTubeSummaries',
 				action: 'Get many video summaries',
-				description: 'Cited YouTube videos this brand has already paid to summarize',
+				description:
+					'Cited YouTube videos this brand has already paid to summarize. With no dates, every summary the brand owns is listed.',
 				routing: {
 					request: { method: 'GET', url: '/youtube/summaries' },
 					send: { paginate: true },
 					operations: { pagination: paginateListEnvelope(100) },
 					output: { postReceive: [throwOnApiError] },
+				},
+			},
+			{
+				name: 'Summarize',
+				value: 'analyzeYouTubeVideo',
+				action: 'Summarize a video',
+				description:
+					"Summarize a YouTube video the brand's answers cite, spending credits: 1 per 5 minutes of video, rounded up, at most 24, charged when the run starts and refunded if it fails. The run usually takes about a minute, so this answers at once with run_id and status; read the result with YouTube → Get. A video the brand already has a summary of comes back free, as does a run in progress. A video that can't be summarized, or an account that can't pay, comes back with status error and an error_code; none of these starts a run or charges anything. started is true only when this call started one, and credits is what it spends. Requires a write-enabled API key.",
+				routing: {
+					request: { method: 'POST', url: '/youtube/summaries' },
+					output: { postReceive: [throwOnApiError, splitListEnvelope] },
 				},
 			},
 		],
@@ -2157,7 +3280,8 @@ export const operationProperties: INodeProperties[] = [
 				name: 'endDate',
 				type: 'string',
 				default: '',
-				description: 'ISO end date (YYYY-MM-DD). Defaults to today.',
+				description:
+					'ISO end date (YYYY-MM-DD): only summaries completed on or before this day. Omit for no upper bound.',
 				placeholder: 'e.g. 2026-01-31',
 				routing: { send: { type: 'query', property: 'end_date' } },
 			},
@@ -2187,7 +3311,7 @@ export const operationProperties: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description:
-					'ISO start date (YYYY-MM-DD). Defaults to 30 days ago. The range may span at most 365 days; a longer one is a 400.',
+					'ISO start date (YYYY-MM-DD): only summaries completed on or after this day. Omit for no lower bound; with neither date, every summary the brand owns is listed. No maximum span.',
 				placeholder: 'e.g. 2026-01-01',
 				routing: { send: { type: 'query', property: 'start_date' } },
 			},
@@ -2252,5 +3376,35 @@ export const operationProperties: INodeProperties[] = [
 					"How to output a list: one item per row, or the whole response as one item, with the rows in 'items' next to the totals and summary fields. A response that isn't a list is always one item.",
 			},
 		],
+	},
+	{
+		displayName: 'Brand',
+		name: 'brand',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod: 'searchBrands', searchable: true },
+			},
+			{ displayName: 'By Name', name: 'name', type: 'string', placeholder: 'e.g. Acme' },
+		],
+		description: 'Tracked brand name',
+		routing: { send: { type: 'body', property: 'brand' } },
+		required: true,
+		displayOptions: { show: { resource: ['youTube'], operation: ['analyzeYouTubeVideo'] } },
+	},
+	{
+		displayName: 'Video URL',
+		name: 'url',
+		type: 'string',
+		default: '',
+		description: 'The YouTube URL as cited',
+		placeholder: 'e.g. https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+		routing: { send: { type: 'body', property: 'url' } },
+		required: true,
+		displayOptions: { show: { resource: ['youTube'], operation: ['analyzeYouTubeVideo'] } },
 	},
 ];

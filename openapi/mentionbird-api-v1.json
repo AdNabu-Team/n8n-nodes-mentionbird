@@ -32,7 +32,7 @@
 				"description": "List every brand this workspace tracks. Call this first — other endpoints take the brand name exactly as returned here.",
 				"responses": {
 					"200": {
-						"description": "List of tracked brands."
+						"description": "List of tracked brands. domains lists the domains this workspace declared as the brand's own, each with include_subdomains; they are what the 'yours' ownership label matches, and an empty list means none are declared. domain is the first declared domain, else the brand's public domain, else null."
 					},
 					"400": {
 						"description": "Validation error — check the message in `error.message`."
@@ -41,7 +41,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -107,7 +107,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -143,7 +143,7 @@
 				"description": "List the prompts tracked for a brand, with their search-volume and difficulty buckets and the prompt ID token other endpoints need.",
 				"responses": {
 					"200": {
-						"description": "Tracked prompts."
+						"description": "Tracked prompts. llms lists the AI platforms each runs on, archived_llms the ones it was removed from, and archived is true when it runs on none."
 					},
 					"400": {
 						"description": "Validation error — check the message in `error.message`."
@@ -152,7 +152,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -194,6 +194,16 @@
 							"type": "string"
 						},
 						"description": "Filter to one tag slug — see listQueryTags."
+					},
+					{
+						"name": "include_archived",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "boolean",
+							"default": false
+						},
+						"description": "Also list archived prompts."
 					}
 				],
 				"tags": [
@@ -208,7 +218,7 @@
 				"description": "List the tags this workspace has assigned to a brand's prompts. Pass a tag's slug as `query_tag` on other endpoints.",
 				"responses": {
 					"200": {
-						"description": "Prompt tags."
+						"description": "Prompt tags. prompt_count is how many of the brand's prompts carry the tag, archived ones included."
 					},
 					"400": {
 						"description": "Validation error — check the message in `error.message`."
@@ -217,7 +227,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -255,6 +265,77 @@
 				"tags": [
 					"Discovery"
 				]
+			},
+			"post": {
+				"summary": "Create a Tag",
+				"operationId": "createTag",
+				"description": "Create a prompt tag. When the brand already has a tag with the same slug, that tag comes back unchanged. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"name"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"name": {
+										"type": "string",
+										"description": "The tag's name, up to 100 characters."
+									},
+									"color": {
+										"type": "string",
+										"description": "Hex color, e.g. #0075ca. Optional."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The tag."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
 			}
 		},
 		"/llm-providers": {
@@ -273,7 +354,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -309,7 +390,7 @@
 				"description": "List the competitors tracked for a brand, with each one's domain. getTopMentionedBrands marks their rows is_tracked_competitor.",
 				"responses": {
 					"200": {
-						"description": "Tracked competitors in name order; domain is null when unknown. A competitor gets a row in getTopMentionedBrands only when answers in the range named it, and not even then when every spelling of it falls inside the tracked brand's own spellings or an earlier-added competitor's: its mentions count under that row instead."
+						"description": "Tracked competitors in name order. domains lists the domains this workspace declared for each, with include_subdomains; they are what the 'competitor:<name>' ownership label matches, and an empty list means none are declared. domain is the first declared domain, else the competitor's public domain, else null. A competitor gets a row in getTopMentionedBrands only when answers in the range named it, and not even then when every spelling of it falls inside the tracked brand's own spellings or an earlier-added competitor's: its mentions count under that row instead."
 					},
 					"400": {
 						"description": "Validation error — check the message in `error.message`."
@@ -318,7 +399,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -356,6 +437,266 @@
 				"tags": [
 					"Discovery"
 				]
+			},
+			"post": {
+				"summary": "Add Competitors",
+				"operationId": "addCompetitors",
+				"description": "Track competitors for a brand, up to the plan's per-brand limit (see getAccount). Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"competitors"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"competitors": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"maxLength": 255
+										},
+										"minItems": 1,
+										"maxItems": 50,
+										"description": "Competitor names. Allowed: 1–50 items, each up to 255 characters."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/brands/aliases": {
+			"get": {
+				"summary": "List Brand Aliases",
+				"operationId": "listAliases",
+				"description": "List the extra spellings that count as the brand, or as one of its competitors, when an answer names them.",
+				"responses": {
+					"200": {
+						"description": "Aliases, the brand's first. competitor is null for the brand's own. match_mode is exact (the whole name in an answer equals the alias, ignoring case) or contains (the name contains it)."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"parameters": [
+					{
+						"name": "brand",
+						"in": "query",
+						"required": true,
+						"schema": {
+							"type": "string"
+						},
+						"description": "Tracked brand name, exactly as returned by listTrackedBrands."
+					}
+				],
+				"tags": [
+					"Discovery"
+				]
+			},
+			"post": {
+				"summary": "Add Aliases",
+				"operationId": "addAliases",
+				"description": "Count extra spellings as the brand, or as a competitor, when an answer names them. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"aliases"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"aliases": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"maxLength": 255
+										},
+										"minItems": 1,
+										"maxItems": 50,
+										"description": "Spellings, e.g. 'acme shoes'. Allowed: 1–50 items, each up to 255 characters."
+									},
+									"match_mode": {
+										"type": "string",
+										"enum": [
+											"exact",
+											"contains"
+										],
+										"default": "exact",
+										"description": "exact: the whole name in an answer equals the alias. contains: the name contains it."
+									},
+									"competitor": {
+										"type": "string",
+										"description": "A competitor's name, from listCompetitors, to act on that competitor. Omit it to act on the brand itself."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/account": {
+			"get": {
+				"summary": "Get Plan and Usage",
+				"operationId": "getAccount",
+				"description": "Show the workspace's plan, credit balance and today's spend, how much of each limit is used, the AI platforms the plan allows, and each paid agent's price. On pay-as-you-go, also each prompt run's price and whether runs are paused for low balance. Call it before adding prompts, competitors or brands, or spending credits.",
+				"responses": {
+					"200": {
+						"description": "Plan and usage. prompt_runs counts one prompt on one AI platform as one run, in one pool shared by every brand. allowed_providers are the slugs to pass as llms. credits.balance is a number with up to two decimal places. pay_as_you_go is null unless the balance pays for each prompt run."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Discovery"
+				]
 			}
 		},
 		"/visibility": {
@@ -374,7 +715,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -498,7 +839,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -557,7 +898,7 @@
 						"schema": {
 							"type": "string"
 						},
-						"description": "Only answers that also mention this brand."
+						"description": "Only answers that also mention this brand. The tracked brand's name or a competitor's name from listCompetitors matches every spelling of it; any other name matches that exact brand only. filters_applied.filter_by_brand_match says which."
 					},
 					{
 						"name": "exclude_brand",
@@ -566,7 +907,7 @@
 						"schema": {
 							"type": "string"
 						},
-						"description": "Only answers that do not mention this brand."
+						"description": "Only answers that do not mention this brand. The tracked brand's name or a competitor's name from listCompetitors matches every spelling of it; any other name matches that exact brand only. filters_applied.exclude_brand_match says which."
 					},
 					{
 						"name": "brand_prompt_id",
@@ -647,7 +988,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -706,7 +1047,7 @@
 						"schema": {
 							"type": "string"
 						},
-						"description": "Only answers that also mention this brand."
+						"description": "Only answers that also mention this brand. The tracked brand's name or a competitor's name from listCompetitors matches every spelling of it; any other name matches that exact brand only. filters_applied.filter_by_brand_match says which."
 					},
 					{
 						"name": "exclude_brand",
@@ -715,7 +1056,7 @@
 						"schema": {
 							"type": "string"
 						},
-						"description": "Only answers that do not mention this brand."
+						"description": "Only answers that do not mention this brand. The tracked brand's name or a competitor's name from listCompetitors matches every spelling of it; any other name matches that exact brand only. filters_applied.exclude_brand_match says which."
 					},
 					{
 						"name": "brand_prompt_id",
@@ -856,7 +1197,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -1048,7 +1389,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -1093,7 +1434,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -1246,7 +1587,7 @@
 			"get": {
 				"summary": "Get Owned vs Earned Share",
 				"operationId": "getOwnedSourceShare",
-				"description": "How citations split between domains the brand owns, competitor-owned domains and earned third-party coverage.",
+				"description": "How citations split between domains the brand owns, competitor-owned domains and earned third-party coverage. The filters narrow it the way the dashboard's sources page does.",
 				"responses": {
 					"200": {
 						"description": "Ownership breakdown."
@@ -1258,7 +1599,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -1325,6 +1666,51 @@
 							]
 						},
 						"description": "Filter to one AI platform."
+					},
+					{
+						"name": "query_tag",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string"
+						},
+						"description": "Filter to one tag slug."
+					},
+					{
+						"name": "brand_prompt_id",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string"
+						},
+						"description": "Limit to one prompt — token from listQueries."
+					},
+					{
+						"name": "source_type",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string"
+						},
+						"description": "Site category — see listCitationTags."
+					},
+					{
+						"name": "content_type",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string"
+						},
+						"description": "Page category — see listCitationTags."
+					},
+					{
+						"name": "search",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string"
+						},
+						"description": "Substring match on domain, URL or page title."
 					}
 				],
 				"tags": [
@@ -1348,7 +1734,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -1511,7 +1897,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -1588,7 +1974,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -1755,7 +2141,7 @@
 				"description": "Completed ranking-advice runs for ONE prompt — what to change to rank better. Read-only: this never starts a new run. Requires brand_prompt_id from listQueries.",
 				"responses": {
 					"200": {
-						"description": "Ranking advice runs for the prompt."
+						"description": "Ranking advice runs for the prompt. providers_scope lists the AI platforms each run's advice covers (empty with covers_all_providers true means every platform); name them when you relay advice that covers only some."
 					},
 					"400": {
 						"description": "Validation error — check the message in `error.message`."
@@ -1764,7 +2150,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -1843,7 +2229,7 @@
 				"description": "Ranking-advice runs across ALL of a brand's prompts. Use this to find which prompts already have advice before calling getRankingAdvice.",
 				"responses": {
 					"200": {
-						"description": "Ranking advice runs for the brand."
+						"description": "Ranking advice runs for the brand, each with providers_scope: the AI platforms its advice covers."
 					},
 					"400": {
 						"description": "Validation error — check the message in `error.message`."
@@ -1852,7 +2238,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -1939,14 +2325,52 @@
 				]
 			}
 		},
-		"/query-runs": {
-			"get": {
-				"summary": "List Sample AI Answers",
-				"operationId": "listQueryRuns",
-				"description": "Recent AI answers for the brand's prompts, each with a short preview of the answer. To read one answer in full, take its run_id from this list and call getQueryRun.",
+		"/ranking-advice/runs": {
+			"post": {
+				"summary": "Start Ranking Advice",
+				"operationId": "startRankingAdvice",
+				"description": "Start a ranking-advice run for one prompt, spending credits: the price getAccount lists under agents.ranking_advice, charged when the run starts and refunded if it fails. The run takes 5-12 minutes, so this answers at once with run_id and status; read the advice with getRankingAdvice once status is done. A finished run whose sources haven't changed comes back free, as does a run already in progress, and an account that can't pay gets error_code insufficient_credits; none of these starts a run or charges anything. started is true only when this call started one, and credits is what it spends. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"brand_prompt_id"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"brand_prompt_id": {
+										"type": "string",
+										"description": "Prompt ID token from listQueries."
+									},
+									"providers": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"enum": [
+												"openai",
+												"claude",
+												"gemini",
+												"perplexity",
+												"grok"
+											]
+										},
+										"description": "AI platforms to build the advice from, e.g. ['openai'] for ChatGPT only. Omit for every platform the prompt runs on; one it doesn't run on is a 400."
+									}
+								}
+							}
+						}
+					}
+				},
 				"responses": {
 					"200": {
-						"description": "Sample AI answers, each with a ~300 character preview and a run_id. web_search_query_count is how many web searches the AI ran before answering: 0 means it answered without searching; null means the number is not recorded - Perplexity never exposes its searches, and runs from before we started recording them have no count. The search terms themselves are on getQueryRun. mention_sentiment is how that answer framed the brand - positive, neutral or negative. It is null when the answer never named the brand, and 'unknown' when it did but the run predates sentiment tracking; those are different facts, so do not read either as neutral."
+						"description": "The run started, or the existing run returned."
 					},
 					"400": {
 						"description": "Validation error — check the message in `error.message`."
@@ -1955,7 +2379,52 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/query-runs": {
+			"get": {
+				"summary": "List Sample AI Answers",
+				"operationId": "listQueryRuns",
+				"description": "Recent AI answers for the brand's prompts, each with a short preview of the answer. To read one answer in full, take its run_id from this list and call getQueryRun.",
+				"responses": {
+					"200": {
+						"description": "Sample AI answers, each with a ~300 character preview and a run_id. web_search_query_count is how many web searches the AI ran before answering: 0 means it answered without searching; null means the number is not recorded - Perplexity never exposes its searches, and runs from before we started recording them have no count. The search terms themselves are on getQueryRun. mention_sentiment is how that answer framed the brand - positive, neutral or negative. It is null when the answer never named the brand, and 'unknown' when it did but the run predates sentiment tracking; those are different facts, so do not read either as neutral. Only answers that have been read are listed; unparsed_run_count says how many more in the same scope are still waiting or failed to read."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -2097,7 +2566,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -2130,7 +2599,7 @@
 			"get": {
 				"summary": "List YouTube Summaries",
 				"operationId": "listYouTubeSummaries",
-				"description": "Cited YouTube videos this brand has already paid to summarize.",
+				"description": "Cited YouTube videos this brand has already paid to summarize. With no dates, every summary the brand owns is listed.",
 				"responses": {
 					"200": {
 						"description": "YouTube summaries."
@@ -2142,7 +2611,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -2183,7 +2652,7 @@
 						"schema": {
 							"type": "string"
 						},
-						"description": "ISO start date (YYYY-MM-DD). Defaults to 30 days ago. The range may span at most 365 days; a longer one is a 400."
+						"description": "ISO start date (YYYY-MM-DD): only summaries completed on or after this day. Omit for no lower bound; with neither date, every summary the brand owns is listed. No maximum span."
 					},
 					{
 						"name": "end_date",
@@ -2192,7 +2661,7 @@
 						"schema": {
 							"type": "string"
 						},
-						"description": "ISO end date (YYYY-MM-DD). Defaults to today."
+						"description": "ISO end date (YYYY-MM-DD): only summaries completed on or before this day. Omit for no upper bound."
 					},
 					{
 						"name": "search",
@@ -2230,13 +2699,80 @@
 				"tags": [
 					"Video"
 				]
+			},
+			"post": {
+				"summary": "Summarize a YouTube Video",
+				"operationId": "analyzeYouTubeVideo",
+				"description": "Summarize a YouTube video the brand's answers cite, spending credits: 1 per 5 minutes of video, rounded up, at most 24, charged when the run starts and refunded if it fails. The run usually takes about a minute, so this answers at once with run_id and status; read the result with getYouTubeSummary. A video the brand already has a summary of comes back free, as does a run in progress. A video that can't be summarized, or an account that can't pay, comes back with status error and an error_code; none of these starts a run or charges anything. started is true only when this call started one, and credits is what it spends. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"url"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"url": {
+										"type": "string",
+										"description": "The YouTube URL as cited."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The run started, or the existing run returned."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
 			}
 		},
 		"/youtube/summary": {
 			"get": {
 				"summary": "Get YouTube Summary",
 				"operationId": "getYouTubeSummary",
-				"description": "Summary, key points and optional transcript for one cited YouTube URL.",
+				"description": "Summary, key points and optional transcript for one cited YouTube URL. A brand whose run hasn't finished gets a 404 whose details carry its run_id, status and error_code.",
 				"responses": {
 					"200": {
 						"description": "YouTube summary detail."
@@ -2248,7 +2784,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -2307,6 +2843,935 @@
 				]
 			}
 		},
+		"/prompts/archive": {
+			"post": {
+				"summary": "Archive Prompts",
+				"operationId": "archivePrompts",
+				"description": "Stop running prompts on every AI platform. Their results stay in the charts, and restorePrompts brings them back. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"brand_prompt_ids"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"brand_prompt_ids": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										},
+										"minItems": 1,
+										"maxItems": 200,
+										"description": "Prompt ID tokens from listQueries. Allowed: 1–200 items."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/prompts/restore": {
+			"post": {
+				"summary": "Restore Prompts",
+				"operationId": "restorePrompts",
+				"description": "Run archived prompts again on the AI platforms they were removed from, as far as the plan's prompt runs allow. A restored prompt is checked within the hour. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"brand_prompt_ids"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"brand_prompt_ids": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										},
+										"minItems": 1,
+										"maxItems": 200,
+										"description": "Prompt ID tokens from listQueries. Allowed: 1–200 items."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/prompts/llms": {
+			"post": {
+				"summary": "Change Prompts' AI Platforms",
+				"operationId": "updatePromptLLMs",
+				"description": "Add or remove AI platforms on prompts. Removals apply first, so the prompt runs they free count toward the additions in the same call. In a workspace already over its prompt-run limit, a note says how many added pairs won't run until runs free up. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"brand_prompt_ids"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"brand_prompt_ids": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										},
+										"minItems": 1,
+										"maxItems": 200,
+										"description": "Prompt ID tokens from listQueries. Allowed: 1–200 items."
+									},
+									"add_llms": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										},
+										"maxItems": 5,
+										"description": "Platform slugs to add (see getAccount). Allowed: up to 5 items."
+									},
+									"remove_llms": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										},
+										"maxItems": 5,
+										"description": "Platform slugs to remove. Allowed: up to 5 items."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/prompts/tags": {
+			"post": {
+				"summary": "Tag or Untag Prompts",
+				"operationId": "updatePromptTags",
+				"description": "Add tags to prompts or remove them. An added tag that doesn't exist yet is created. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"brand_prompt_ids"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"brand_prompt_ids": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										},
+										"minItems": 1,
+										"maxItems": 200,
+										"description": "Prompt ID tokens from listQueries. Allowed: 1–200 items."
+									},
+									"add_tags": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"maxLength": 100
+										},
+										"maxItems": 10,
+										"description": "Tags to attach to every prompt in the call. Repeats, ignoring case and spacing, don't count toward the maximum. More than the maximum, or a tag over the length limit, is a 400. Allowed: up to 10 items, each up to 100 characters."
+									},
+									"remove_tags": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"maxLength": 100
+										},
+										"maxItems": 10,
+										"description": "Tag names or slugs to remove. Allowed: up to 10 items, each up to 100 characters."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/brands/check-now": {
+			"post": {
+				"summary": "Check a Brand Now",
+				"operationId": "runBrandNow",
+				"description": "Queue the brand's prompts to run at the next scheduler tick, within 15 minutes. Prompts already checked in the current cadence period (today since 00:00 UTC on a daily brand, otherwise the last cadence_days) are skipped. Asking again in the same period re-runs only prompts whose check failed. The brand's regular schedule doesn't move. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The outcome: queued, or why nothing was queued."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/brands/archive": {
+			"post": {
+				"summary": "Stop Tracking a Brand",
+				"operationId": "archiveTrackedBrand",
+				"description": "Stop tracking a brand. Its history is kept, and addTrackedBrand with the same name tracks it again. The workspace's last brand can't be archived. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The outcome: archived, or why it wasn't."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/brands/competitors/remove": {
+			"post": {
+				"summary": "Remove Competitors",
+				"operationId": "removeCompetitors",
+				"description": "Permanently remove competitors. Each one's aliases and owned domains are deleted with it, and this can't be undone. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"competitors"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"competitors": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"maxLength": 255
+										},
+										"minItems": 1,
+										"maxItems": 50,
+										"description": "Competitor names from listCompetitors. Allowed: 1–50 items, each up to 255 characters."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/brands/aliases/remove": {
+			"post": {
+				"summary": "Remove Aliases",
+				"operationId": "removeAliases",
+				"description": "Permanently remove aliases from the brand or one of its competitors. This can't be undone. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"aliases"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"aliases": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"maxLength": 255
+										},
+										"minItems": 1,
+										"maxItems": 50,
+										"description": "Aliases from listAliases. Allowed: 1–50 items, each up to 255 characters."
+									},
+									"match_mode": {
+										"type": "string",
+										"enum": [
+											"exact",
+											"contains"
+										],
+										"description": "Remove only the aliases with this match mode. Omit it to remove both modes."
+									},
+									"competitor": {
+										"type": "string",
+										"description": "A competitor's name, from listCompetitors, to act on that competitor. Omit it to act on the brand itself."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/brands/owned-domains": {
+			"post": {
+				"summary": "Add Owned Domains",
+				"operationId": "addOwnedDomains",
+				"description": "Declare domains as the brand's own, or a competitor's. Citations of them are then labelled yours or competitor:<name> instead of earned. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"domains"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"domains": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"maxLength": 255
+										},
+										"minItems": 1,
+										"maxItems": 50,
+										"description": "Domains, e.g. example.com. Allowed: 1–50 items, each up to 255 characters."
+									},
+									"competitor": {
+										"type": "string",
+										"description": "A competitor's name, from listCompetitors, to act on that competitor. Omit it to act on the brand itself."
+									},
+									"include_subdomains": {
+										"type": "boolean",
+										"default": true,
+										"description": "Match subdomains too."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/brands/owned-domains/remove": {
+			"post": {
+				"summary": "Remove Owned Domains",
+				"operationId": "removeOwnedDomains",
+				"description": "Permanently remove declared domains from the brand or one of its competitors. Their citations read as earned again. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"domains"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"domains": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"maxLength": 255
+										},
+										"minItems": 1,
+										"maxItems": 50,
+										"description": "Declared domains to remove. Allowed: 1–50 items, each up to 255 characters."
+									},
+									"competitor": {
+										"type": "string",
+										"description": "A competitor's name, from listCompetitors, to act on that competitor. Omit it to act on the brand itself."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/queries/tags/update": {
+			"post": {
+				"summary": "Rename or Recolor a Tag",
+				"operationId": "updateTag",
+				"description": "Rename a prompt tag or change its color. The prompts carrying it keep it, and its slug follows the new name. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"tag"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"tag": {
+										"type": "string",
+										"description": "The tag's name or slug."
+									},
+									"name": {
+										"type": "string",
+										"description": "The new name, up to 100 characters."
+									},
+									"color": {
+										"type": "string",
+										"description": "The new color, e.g. #0075ca."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
+		"/queries/tags/delete": {
+			"post": {
+				"summary": "Delete a Tag",
+				"operationId": "deleteTag",
+				"description": "Permanently delete a prompt tag. The prompts that carried it stay tracked and lose only the tag. Requires a write-enabled API key.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": [
+									"brand",
+									"tag"
+								],
+								"properties": {
+									"brand": {
+										"type": "string",
+										"description": "Tracked brand name."
+									},
+									"tag": {
+										"type": "string",
+										"description": "The tag's name or slug."
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done. The body reports the outcome for each item."
+					},
+					"400": {
+						"description": "Validation error — check the message in `error.message`."
+					},
+					"401": {
+						"description": "Unauthorized — missing, invalid or revoked bearer token."
+					},
+					"403": {
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
+					},
+					"404": {
+						"description": "Not found — the brand, prompt or resource does not exist."
+					},
+					"405": {
+						"description": "Method not allowed."
+					},
+					"429": {
+						"description": "Too many requests — over the key's per-minute or per-day limit. Wait the seconds in the `Retry-After` header, then retry.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error — logged; retry is safe for reads."
+					}
+				},
+				"tags": [
+					"Writes"
+				]
+			}
+		},
 		"/prompts": {
 			"post": {
 				"summary": "Add Prompts to Track",
@@ -2349,7 +3814,7 @@
 									"country": {
 										"type": "string",
 										"default": "ZZ",
-										"description": "ISO alpha-2 code; 'ZZ' = Global."
+										"description": "ISO alpha-2 code; 'ZZ' or omitted = Global. An unsupported code is a 400, not Global."
 									},
 									"tags": {
 										"type": "array",
@@ -2376,7 +3841,7 @@
 						"description": "Unauthorized — missing, invalid or revoked bearer token."
 					},
 					"403": {
-						"description": "Forbidden — plan lacks API access, or key is read-only."
+						"description": "Forbidden — the plan lacks API access, the key is read-only, or addTrackedBrand would pass the tracked-brand limit."
 					},
 					"404": {
 						"description": "Not found — the brand, prompt or resource does not exist."
@@ -2437,7 +3902,7 @@
 		},
 		{
 			"name": "Writes",
-			"description": "Add brands and prompts to track. These need a write-enabled API key."
+			"description": "Change what the workspace tracks: its brands, prompts, tags, competitors, aliases and owned domains. These need a write-enabled API key."
 		}
 	]
 }
