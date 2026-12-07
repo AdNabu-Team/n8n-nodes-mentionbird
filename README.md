@@ -25,7 +25,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 The node signs in with a MentionBird API key, sent as a bearer token.
 
-1. In MentionBird, open **API & integrations** and create an API key on the **Manage access** tab. To use the **Add** operations, tick **Allow this key to make changes (write access)**. A read-only key can use every other operation.
+1. In MentionBird, open **API & integrations** and create an API key on the **Manage access** tab. To use the operations that make changes, such as adding prompts, archiving a brand or starting ranking advice, tick **Allow this key to make changes (write access)**. A read-only key can use every operation that only reads.
 2. In n8n, create a **MentionBird API** credential and paste the key into **API Key**.
 3. Leave **Base URL** at `https://api.mentionbird.ai` unless MentionBird gave you another address.
 
@@ -35,7 +35,7 @@ The node takes API keys only. Signing in with OAuth, as MCP clients do, isn't su
 
 ## Operations
 
-Each operation calls one endpoint of MentionBird's REST API. The **Add** operations need a key with write access.
+Each operation calls one endpoint of MentionBird's REST API. The operations that make changes need a key with write access, and their descriptions below say so. Brand → Remove Competitors, Remove Aliases and Remove Owned Domains, and Prompt → Delete Tag, can't be undone. Prompt → Start Ranking Advice and YouTube → Summarize spend credits.
 
 <!-- operations:start -->
 
@@ -107,7 +107,7 @@ An empty list outputs no items, so the nodes after it don't run. To get the tota
 
 **List fields.** Fields that take several values, such as **Prompts** and **Tags**, take one value per line, or an expression that returns an array.
 
-**Optional settings.** Date ranges, AI platform, prompt tag and other filters are under **Options** (or **Additional Fields** on the Add operations). Dates use the `YYYY-MM-DD` format; without them, MentionBird reads the last 30 days.
+**Optional settings.** Date ranges, AI platform, prompt tag and other filters are under **Options** (or **Additional Fields** on the operations that make changes). Dates use the `YYYY-MM-DD` format; without them, MentionBird reads the last 30 days.
 
 **Errors.** When MentionBird rejects a request, the node shows MentionBird's own message, such as an untracked brand name or a read-only key. If you send requests faster than your key's rate limit allows, the node reports that the service is receiving too many requests; space them out with the node's **Retry On Fail** setting or by batching the items that feed it. While reading several pages, the node waits and retries a rate-limited page itself when MentionBird asks it to wait a minute or less, keeping the pages it already has.
 
@@ -193,7 +193,7 @@ In a public repository, GitHub turns off a scheduled workflow after 60 days with
 
 ### Testing in n8n
 
-Test with a MentionBird workspace kept for testing. The **Add** operations create real brands and prompts in it, which count toward its plan, and adding prompts queues their first crawl. A read-only key covers every other operation.
+Test with a MentionBird workspace kept for testing. The operations that make changes act on it for real: the **Add** operations create brands and prompts that count toward its plan, adding prompts queues their first crawl, the **Remove** and **Delete** operations can't be undone, and Start Ranking Advice and Summarize spend its credits. A read-only key covers every operation that only reads.
 
 1. Run n8n in Docker and load the built package from its custom-extensions folder:
 
@@ -242,6 +242,20 @@ npx @n8n/scan-community-package @mentionbird/n8n-nodes-mentionbird
 ```
 
 ## Version history
+
+### 0.2.0
+
+The operations that change a workspace, as MentionBird's dashboard does. They need a key with write access.
+
+- **Brand:** Archive, Check Now, and add or remove competitors, aliases and owned domains.
+- **Prompt:** Archive, Restore, Update AI Platforms, Update Tags, Create Tag, Update Tag, Delete Tag, and Start Ranking Advice, which spends credits.
+- **YouTube:** Summarize, which spends credits.
+
+New reads:
+
+- **Account**, a new resource: Get shows the workspace's plan, credit balance, use of each limit and the paid agents' prices.
+- Brand → Get Aliases.
+- Citation → Get Owned vs Earned Share takes Prompt ID, Prompt Tag, Search, Source Type and Content Type filters, and Prompt → Get Many takes Include Archived.
 
 ### 0.1.0
 
