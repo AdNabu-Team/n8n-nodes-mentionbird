@@ -126,6 +126,7 @@ const toOperationModel = (operation) => {
 			(parameter) => !(paginated && isPagingParameter(parameter)),
 		),
 		parameterOverrides: config.parameters ?? {},
+		responseFields: config.responseFields ?? [],
 	};
 };
 
@@ -170,11 +171,14 @@ const describerFor = (operations, resourceNames) => {
 	const replaceOperationIds = replaceWords([...operationLabels.keys()], (id) =>
 		operationLabels.get(id),
 	);
-	const replaceParameterNames = replaceWords(
-		[...parameterLabels.keys()].filter((name) => name.includes('_')),
-		(name) => `'${parameterLabels.get(name)}'`,
-	);
-	return (text) => replaceParameterNames(replaceOperationIds(text).replace(/`([^`]+)`/g, '$1'));
+	const parameterNames = [...parameterLabels.keys()].filter((name) => name.includes('_'));
+	const replaceParameterNames = (text, responseFields) =>
+		replaceWords(
+			parameterNames.filter((name) => !responseFields.includes(name)),
+			(name) => `'${parameterLabels.get(name)}'`,
+		)(text);
+	return (text, responseFields = []) =>
+		replaceParameterNames(replaceOperationIds(text).replace(/`([^`]+)`/g, '$1'), responseFields);
 };
 
 const booleanDescription = (description) =>
@@ -274,7 +278,7 @@ const fieldFor = (parameter, settings, description) => {
 		};
 	}
 	return {
-		type: 'string',
+		type: settings.type ?? 'string',
 		default: settings.default ?? schema.default ?? '',
 		description,
 		placeholder: settings.placeholder,
@@ -394,7 +398,7 @@ const operationOption = (operation, describe) => ({
 	name: operation.name,
 	value: operation.id,
 	action: operation.action,
-	description: n8nCopy(describe(operation.description)),
+	description: n8nCopy(describe(operation.description, operation.responseFields)),
 	routing: {
 		request: { method: operation.method, url: urlFor(operation) },
 		send: operation.paginated ? { paginate: true } : undefined,
@@ -489,7 +493,7 @@ const renderOperationsTable = ({ resources, describe }) =>
 		...resources.flatMap((resource) =>
 			resource.operations.map(
 				(operation) =>
-					`| ${resource.name} | ${operation.name} | ${escapeCell(describe(operation.description))} | \`${operation.method} /api/v1${operation.path}\` |`,
+					`| ${resource.name} | ${operation.name} | ${escapeCell(describe(operation.description, operation.responseFields))} | \`${operation.method} /api/v1${operation.path}\` |`,
 			),
 		),
 	].join('\n');
