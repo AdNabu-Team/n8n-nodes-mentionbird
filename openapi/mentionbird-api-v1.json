@@ -658,10 +658,10 @@
 			"get": {
 				"summary": "Get Plan and Usage",
 				"operationId": "getAccount",
-				"description": "Show the workspace's plan, credit balance and today's spend, how much of each limit is used, the AI platforms the plan allows, and each paid agent's price. On pay-as-you-go, also each prompt run's price and whether runs are paused for low balance. Call it before adding prompts, competitors or brands, or spending credits.",
+				"description": "Show the workspace's plan, credit balance and today's spend, how much of each limit is used, the AI platforms the plan allows, and each paid agent's price. On pay-as-you-go, also each prompt run's price and any higher price scheduled for it, and whether runs are paused for low balance. Also whether auto-recharge is on, and whether a failed charge stopped it. Call it before adding prompts, competitors or brands, or spending credits.",
 				"responses": {
 					"200": {
-						"description": "Plan and usage. prompt_runs counts one prompt on one AI platform as one run, in one pool shared by every brand. allowed_providers are the slugs to pass as llms. credits.balance is a number with up to two decimal places. pay_as_you_go is null unless the balance pays for each prompt run."
+						"description": "Plan and usage. prompt_runs counts one prompt on one AI platform as one run, in one pool shared by every brand. allowed_providers are the slugs to pass as llms. credits.balance is a number with up to two decimal places. pay_as_you_go is null unless the balance pays for each prompt run. Each of its credits_per_run carries upcoming_price, null unless a higher price is scheduled: its credits from effective_on (a UTC date) on. auto_recharge.failing is true while a failed charge keeps recharges from running: a card failure until an owner confirms a card or turns recharges off, any other until we resolve it."
 					},
 					"400": {
 						"description": "Validation error — check the message in `error.message`."
@@ -827,7 +827,7 @@
 			"get": {
 				"summary": "Get Share of Voice",
 				"operationId": "getTopMentionedBrands",
-				"description": "The brands named most often across this brand's tracked prompts — who you are losing to, and by how much.",
+				"description": "The brands AI answers name most often as options (not every brand mentioned) across this brand's tracked prompts — who you are losing to, and by how much.",
 				"responses": {
 					"200": {
 						"description": "Brands ranked by mentions, each with its own sentiment so the brand can be compared with its competitors on tone as well as share of voice. net_sentiment is -100..+100: how the AI platforms talk about the brand, not how often they name it. +100 = every labeled mention recommends it, -100 = every one criticizes it, 0 = balanced or uniformly neutral. It is computed over labeled mentions ONLY. sentiment_coverage_pct is what share of mentions carry a label; anything crawled before sentiment tracking began is unlabeled and counts toward neither side. Read the two together - net_sentiment 0 with coverage 0 means no data, not neutral, and must never be reported as neutral."
@@ -1885,7 +1885,7 @@
 			"get": {
 				"summary": "Get Prompt Leaderboard",
 				"operationId": "getPromptBrandLeaderboard",
-				"description": "For ONE prompt: headline metrics plus every brand named on it, ranked. Requires brand_prompt_id from listQueries.",
+				"description": "For ONE prompt: headline metrics plus the brands named on it as options, ranked. Requires brand_prompt_id from listQueries.",
 				"responses": {
 					"200": {
 						"description": "Per-prompt brand leaderboard."
@@ -2415,7 +2415,7 @@
 				"description": "Recent AI answers for the brand's prompts, each with a short preview of the answer. To read one answer in full, take its run_id from this list and call getQueryRun.",
 				"responses": {
 					"200": {
-						"description": "Sample AI answers, each with a ~300 character preview and a run_id. web_search_query_count is how many web searches the AI ran before answering: 0 means it answered without searching; null means the number is not recorded - Perplexity never exposes its searches, and runs from before we started recording them have no count. The search terms themselves are on getQueryRun. mention_sentiment is how that answer framed the brand - positive, neutral or negative. It is null when the answer never named the brand, and 'unknown' when it did but the run predates sentiment tracking; those are different facts, so do not read either as neutral. Only answers that have been read are listed; unparsed_run_count says how many more in the same scope are still waiting or failed to read."
+						"description": "Sample AI answers, each with a ~300 character preview and a run_id. web_search_query_count is how many web searches the AI ran before answering: 0 means it answered without searching; null means the number is not recorded - Perplexity's runs on its Chat Completions API don't expose their searches, and runs from before we started recording them have no count. The search terms themselves are on getQueryRun. mention_sentiment is how that answer framed the brand - positive, neutral or negative. It is null when the answer never named the brand, and 'unknown' when it did but the run predates sentiment tracking; those are different facts, so do not read either as neutral. Only answers that have been read are listed; unparsed_run_count says how many more in the same scope are still waiting or failed to read."
 					},
 					"400": {
 						"description": "Validation error — check the message in `error.message`."
@@ -2543,7 +2543,7 @@
 			"get": {
 				"summary": "Get One AI Answer in Full",
 				"operationId": "getQueryRun",
-				"description": "One run in full: the complete answer text, every brand mentioned, every source cited and every web search the AI ran. Use this after listQueryRuns when the preview isn't enough.",
+				"description": "One run in full: the complete answer text, the brands named as options, every source cited and every web search the AI ran. Use this after listQueryRuns when the preview isn't enough.",
 				"parameters": [
 					{
 						"name": "run_id",
@@ -2557,7 +2557,7 @@
 				],
 				"responses": {
 					"200": {
-						"description": "The run, with full answer text. web_search_queries lists the searches the AI ran before answering, in order, as plain strings - the terms a brand has to rank for to be found for this prompt. An empty list with web_search_query_count 0 means the AI answered without searching; both null means the searches are not recorded - Perplexity never exposes them, and runs from before we started recording them have none. Each entry in mentions carries sentiment (positive, neutral, negative, or unknown when the run predates sentiment tracking) and sentiment_reason, the phrase in this answer that drove the label - null when there isn't one."
+						"description": "The run, with full answer text. web_search_queries lists the searches the AI ran before answering, in order, as plain strings - the terms a brand has to rank for to be found for this prompt. An empty list with web_search_query_count 0 means the AI answered without searching; both null means the searches are not recorded - Perplexity's runs on its Chat Completions API don't expose them, and runs from before we started recording them have none. Each entry in mentions carries sentiment (positive, neutral, negative, or unknown when the run predates sentiment tracking) and sentiment_reason, the phrase in this answer that drove the label - null when there isn't one."
 					},
 					"400": {
 						"description": "Validation error — check the message in `error.message`."

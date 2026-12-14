@@ -40,7 +40,7 @@ export const operationProperties: INodeProperties[] = [
 				value: 'getAccount',
 				action: 'Get plan and usage',
 				description:
-					"Show the workspace's plan, credit balance and today's spend, how much of each limit is used, the AI platforms the plan allows, and each paid agent's price. On pay-as-you-go, also each prompt run's price and whether runs are paused for low balance. Call it before adding prompts, competitors or brands, or spending credits.",
+					"Show the workspace's plan, credit balance and today's spend, how much of each limit is used, the AI platforms the plan allows, and each paid agent's price. On pay-as-you-go, also each prompt run's price and any higher price scheduled for it, and whether runs are paused for low balance. Also whether auto-recharge is on, and whether a failed charge stopped it. Call it before adding prompts, competitors or brands, or spending credits.",
 				routing: {
 					request: { method: 'GET', url: '/account' },
 					output: { postReceive: [throwOnApiError, splitListEnvelope] },
@@ -126,7 +126,7 @@ export const operationProperties: INodeProperties[] = [
 				value: 'getQueryRun',
 				action: 'Get an AI answer',
 				description:
-					"One run in full: the complete answer text, every brand mentioned, every source cited and every web search the AI ran. Use this after Answer → Get Many when the preview isn't enough.",
+					"One run in full: the complete answer text, the brands named as options, every source cited and every web search the AI ran. Use this after Answer → Get Many when the preview isn't enough.",
 				routing: {
 					request: {
 						method: 'GET',
@@ -1678,7 +1678,7 @@ export const operationProperties: INodeProperties[] = [
 				value: 'getPromptBrandLeaderboard',
 				action: 'Get the brand leaderboard for a prompt',
 				description:
-					"For ONE prompt: headline metrics plus every brand named on it, ranked. Requires 'Prompt ID' from Prompt → Get Many.",
+					"For ONE prompt: headline metrics plus the brands named on it as options, ranked. Requires 'Prompt ID' from Prompt → Get Many.",
 				routing: {
 					request: { method: 'GET', url: '/prompts/leaderboard' },
 					output: { postReceive: [throwOnApiError, splitListEnvelope] },
@@ -2776,7 +2776,7 @@ export const operationProperties: INodeProperties[] = [
 				value: 'getTopMentionedBrands',
 				action: 'Get share of voice',
 				description:
-					"The brands named most often across this brand's tracked prompts — who you are losing to, and by how much",
+					"The brands AI answers name most often as options (not every brand mentioned) across this brand's tracked prompts — who you are losing to, and by how much",
 				routing: {
 					request: { method: 'GET', url: '/brands/top-mentioned' },
 					send: { paginate: true },
